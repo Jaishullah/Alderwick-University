@@ -1,0 +1,26 @@
+name: alderwick_frontend
+description: Alderwick University Flutter Web workspace.
+publish_to: none
+version: 1.0.0
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  http: 0.13.6
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/campus.webp
+    - assets/fonts/roboto_license.txt
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto-regular.ttf
+        - asset: assets/fonts/roboto-medium.ttf
+          weight: 500
+        - asset: assets/fonts/roboto-bold.ttf
+          weight: 700
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

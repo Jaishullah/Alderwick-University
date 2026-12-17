@@ -1,0 +1,35 @@
+:root,
+html[data-theme="light"],
+html[data-theme="dark"] {
+    --primary: #314f78;
+    --secondary: #1d3859;
+    --accent: #f0c991;
+    --header-bg: #14243b;
+    --header-color: #f0c991;
+    --header-branding-color: #fff;
+    --header-link-color: #fff;
+    --breadcrumbs-bg: #294465;
+    --breadcrumbs-fg: #e0e8f2;
+    --breadcrumbs-link-fg: #fff;
+    --button-bg: #29486e;
+    --button-hover-bg: #1d3859;
+    --default-button-bg: #1d3859;
+    --default-button-hover-bg: #14243b;
+}
+
+#header {
+    border-block-end: 2px solid var(--accent);
+}
+
+#site-name a {
+    font-weight: 650;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid #b48229;
+    outline-offset: 2px;
+}
+
+#header :where(a, button):focus-visible {
+    outline-color: var(--accent);
+}

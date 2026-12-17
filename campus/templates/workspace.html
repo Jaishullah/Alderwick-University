@@ -1,0 +1,56 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} | Alderwick University</title><link rel="stylesheet" href="{% static 'campus/style.css' %}"></head>
+<body><aside id="sidebar"><div class="brand"><div>Alderwick<span>UNIVERSITY</span></div></div>
+{% if user.is_authenticated %}<nav aria-label="Campus navigation">
+<a href="{% url 'home' %}">Overview</a><a href="{% url 'admissions' %}">Admissions</a><a href="{% url 'sections' %}">Courses and enrolment</a>
+<a href="{% url 'staff' %}">Staff and expertise</a><a href="{% url 'reports' %}">Department reports</a><a href="{% url 'library' %}">Library</a>
+<a href="{% url 'results' %}">Assessments</a><a href="{% url 'finance' %}">Finance</a>
+<a href="{% url 'calendar' %}">Calendar</a><a href="{% url 'duties' %}">My duties</a>
+{% if user.is_superuser %}<a href="/admin/">System administration</a>{% endif %}</nav>
+<div class="sidebar-foot"><div class="profile"><div><b>{{ user.get_username }}</b><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="sign-out">Sign out</button></form></div></div></div>{% endif %}</aside>
+<div class="shell"><main>
+{% if messages %}<ul class="messages" aria-live="polite">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+{% block content %}
+{% if hero %}<section class="hero"><div class="hero-content"><div class="eyebrow">Alderwick University</div><h1>{{ title }}</h1><p>Academic records and campus services</p></div></section>
+{% else %}<div class="page-heading"><h1>{{ title }}</h1></div>{% endif %}
+{% if searchable or term_filter or campus_filter %}<form class="toolbar panel" method="get"><div class="controls">
+{% if searchable %}<label>Search <input name="q" type="search" value="{{ request.GET.q }}"></label>{% endif %}
+{% if availability %}<label><input type="checkbox" name="available" value="1" {% if request.GET.available %}checked{% endif %}> Available for assignments</label>{% endif %}
+{% if term_filter %}<label>Term <select name="term"><option value="">Latest term</option>{% for t in term_filter %}<option value="{{ t.pk }}" {% if request.GET.term == t.pk|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
+{% if campus_filter %}<label>Campus <select name="campus"><option value="">All campuses</option>{% for c in campus_filter %}<option value="{{ c.pk }}" {% if request.GET.campus == c.pk|stringformat:"s" %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>{% endif %}
+{% if date_filter %}<label>Meetings from <input type="date" name="from" value="{{ request.GET.from }}"></label>
+<label>Meetings through <input type="date" name="to" value="{{ request.GET.to }}"></label>{% endif %}
+<button class="button primary">Apply filters</button></div></form>{% endif %}
+{% if export %}<p><a href="?csv=1">Download roster CSV</a></p>{% endif %}
+{% if total != None %}<p class="report-total">Distinct sections in scope · {{ total }} | Unique enrolled students · {{ unique }}</p>{% endif %}
+<section class="panel block"><div class="scroll"><table><thead><tr>{% for head in headers %}<th scope="col">{{ head }}</th>{% endfor %}{% if row_actions %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for value in row %}<td>{{ value|default_if_none:"—" }}</td>{% endfor %}
+{% if row_actions %}<td>{% for actions in row_actions %}{% if forloop.counter == forloop.parentloop.counter %}{% for url,label,fields in actions %}
+<form class="inline" action="{{ url }}" method="post">{% csrf_token %}{% for key,val in fields %}<input type="hidden" name="{{ key }}" value="{{ val }}">{% endfor %}<button class="button">{{ label }}</button></form>
+{% endfor %}{% endif %}{% endfor %}</td>{% endif %}</tr>{% empty %}<tr><td colspan="{{ headers|length }}">No records for this view.</td></tr>{% endfor %}</tbody></table></div></section>
+{% if sections %}<section class="panel guide block"><h2>Sections and rosters</h2>
+<ul>{% for pk,name,department,instructor,enrolled,capacity,waiting in sections %}<li><a href="{% url 'roster' pk %}">{{ name }}</a> · {{ department }} · {{ instructor }} · {{ enrolled }}/{{ capacity }} enrolled · {{ waiting }} waiting</li>{% endfor %}</ul></section>{% endif %}
+{% if application_form %}<section class="panel guide block"><h2>Start an application</h2><form class="form" method="post" action="/admissions/apply/">{% csrf_token %}
+<label>Applicant name <input name="name" maxlength="140" required></label><label>Programme <select name="programme" required>{% for p in programmes %}<option value="{{ p.pk }}">{{ p }}</option>{% endfor %}</select></label>
+<label>Term <select name="term" required>{% for t in terms %}<option value="{{ t.pk }}">{{ t }}</option>{% endfor %}</select></label><button class="button primary">Submit application</button></form></section>{% endif %}
+{% if title == "University library" %}<section class="panel guide block"><h2>My loans and reservations</h2><ul>
+{% for l in own %}<li>{{ l.copy.book }} · {% if l.returned %}Returned {{ l.returned }}{% else %}Due {{ l.due }}{% endif %}</li>{% endfor %}
+{% for h in holds %}<li>{{ h.copy.book }} · Reservation active</li>{% endfor %}</ul>{% if not own and not holds %}<p>No loans or reservations.</p>{% endif %}</section>{% endif %}
+{% if desk %}<section class="panel guide block"><h2>Circulation desk</h2><form method="post" class="form">{% csrf_token %}
+<label>Copy <select id="desk-copy" required>{% for c in desk %}<option value="{{ c.pk }}">{{ c }}</option>{% endfor %}</select></label>
+<label>Borrower <select name="borrower" required>{% for b in borrowers %}<option value="{{ b.pk }}">{{ b.get_username }}</option>{% endfor %}</select></label>
+<button class="button primary" name="operation" value="checkout">Check out</button></form>
+<ul>{% for l in circulation %}<li>{{ l.copy }} · {{ l.borrower }} · Due {{ l.due }}
+<form class="inline" action="/library/{{ l.copy_id }}/" method="post">{% csrf_token %}<input type="hidden" name="borrower" value="{{ l.borrower_id }}"><button class="button" name="operation" value="return">Return</button></form></li>{% endfor %}</ul></section>
+<script src="{% static 'campus/desk.js' %}"></script>{% endif %}
+{% if submissions %}<section class="panel guide block"><h2>Submit a mark</h2>{% for pk,section,student in submissions %}
+<form class="form" method="post" action="/results/{{ pk }}/">{% csrf_token %}
+<label>{{ section }} · {{ student }} <input name="mark" type="number" min="0" max="100" required></label>
+<button class="button primary" name="operation" value="submit">Submit mark</button></form>{% endfor %}</section>{% endif %}
+{% if payment_forms %}<section class="panel guide block"><h2>Record a payment</h2>{% for pk,invoice,owed in payment_forms %}
+<form class="form" method="post" action="/finance/{{ pk }}/">{% csrf_token %}
+<label>{{ invoice }} · Amount (GBP) <input name="amount" type="number" min="0.01" max="{{ owed }}" step="0.01" required></label>
+<label>Receipt reference <input name="reference" maxlength="80" required></label><button class="button primary">Record payment</button></form>{% endfor %}</section>{% endif %}
+{% if receipts %}<section class="panel guide block"><h2>Receipts</h2><ul>{% for r in receipts %}<li>{{ r.reference }} · {{ r.invoice }} · GBP {{ r.amount }} · {{ r.created }}</li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}</main><footer>Alderwick University · Campus Operations</footer></div></body></html>

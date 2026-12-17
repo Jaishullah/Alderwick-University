@@ -1,0 +1,20 @@
+{$CAMPUS_HOST} {
+    encode zstd gzip
+    redir /app /app/ 308
+    handle_path /app/* {
+        root * /srv/flutter
+        @navigation header Accept *text/html*
+        rewrite @navigation /index.html
+        header Cache-Control "no-cache"
+        file_server
+    }
+    handle_path /static/* {
+        root * /srv/static
+        header Cache-Control "public, max-age=3600"
+        file_server
+    }
+    handle {
+        header Cache-Control "private, no-store"
+        reverse_proxy web:8000
+    }
+}

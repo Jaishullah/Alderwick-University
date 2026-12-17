@@ -1,0 +1,87 @@
+x-reference-environment: &reference-environment
+  REFERENCE_PORTAL_ORIGIN: https://${CAMPUS_HOST}
+  REFERENCE_EMAIL_ENABLED: ${REFERENCE_EMAIL_ENABLED:-0}
+  REFERENCE_DELIVERY_KEY: ${REFERENCE_DELIVERY_KEY:-}
+  EMAIL_HOST: ${EMAIL_HOST:-localhost}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-admissions@alderwick.invalid}
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+      POSTGRES_DB: alderwick
+      POSTGRES_USER: alderwick
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U alderwick"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  web:
+    build: ..
+    environment:
+      <<: *reference-environment
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set a secret key}
+      DJANGO_ALLOWED_HOSTS: ${CAMPUS_HOST:?Set the DNS hostname}
+      TRUST_HTTPS_PROXY: "1"
+      POSTGRES_HOST: db
+      POSTGRES_USER: alderwick
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn alder.wsgi:application --bind 0.0.0.0:8000 --workers 2"
+    volumes:
+      - static:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+  seat-release:
+    build: ..
+    profiles: ["seat-release"]
+    restart: unless-stopped
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set a secret key}
+      POSTGRES_HOST: db
+      POSTGRES_USER: alderwick
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
+    command: sh -c "while true; do python manage.py release_reserved_seats; sleep 60; done"
+    depends_on:
+      db:
+        condition: service_healthy
+  reference-delivery:
+    build: ..
+    profiles: ["reference-delivery"]
+    restart: unless-stopped
+    environment:
+      <<: *reference-environment
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set a secret key}
+      POSTGRES_HOST: db
+      POSTGRES_USER: alderwick
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
+    command: sh -c "while true; do python manage.py dispatch_reference_delivery; sleep 30; done"
+    depends_on:
+      web:
+        condition: service_started
+  gateway:
+    image: caddy:2
+    ports: ["80:80","443:443"]
+    environment:
+      CAMPUS_HOST: ${CAMPUS_HOST:?Set the DNS hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/build/web:/srv/flutter:ro
+      - static:/srv/static:ro
+      - tls:/data
+    depends_on: [web]
+volumes:
+  db:
+  static:
+  tls:

@@ -1,0 +1,4 @@
+{% extends "workspace.html" %}{% block content %}
+<section class="hero"><div class="hero-content"><div class="eyebrow">Alderwick University</div><h1>Campus Operations</h1><p>Sign in to your university workspace.</p></div></section>
+<section class="panel guide block"><h2>Sign in</h2><form method="post" class="form">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button class="button primary">Sign in</button></form></section>
+{% endblock %}

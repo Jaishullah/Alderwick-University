@@ -1,0 +1,59 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "edu.alderwick.alderwick_university"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_1_8
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "edu.alderwick.alderwick_university"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = 23
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        release {
+            def path = System.getenv("ALDERWICK_KEYSTORE")
+            if (path) storeFile = file(path)
+            storePassword = System.getenv("ALDERWICK_STORE_PASSWORD")
+            keyAlias = System.getenv("ALDERWICK_KEY_ALIAS")
+            keyPassword = System.getenv("ALDERWICK_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.release
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.project == project && it.name in ["assembleRelease", "bundleRelease", "packageRelease", "validateSigningRelease"] }) {
+        def missing = ["ALDERWICK_KEYSTORE", "ALDERWICK_STORE_PASSWORD", "ALDERWICK_KEY_ALIAS", "ALDERWICK_KEY_PASSWORD"].findAll { !System.getenv(it) }
+        if (missing) throw new GradleException("Set release signing environment variables: " + missing.join(", "))
+    }
+}
